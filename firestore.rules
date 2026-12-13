@@ -33,7 +33,7 @@ service cloud.firestore {
       function validRecipe(d) {
         return d.keys().hasOnly(['ownerId', 'public', 'title', 'servings', 'prep', 'cook', 'tags',
                                  'ingredients', 'steps', 'notes', 'source', 'thumb', 'photoId',
-                                 'copiedFrom', 'createdAt', 'updatedAt'])
+                                 'copiedFrom', 'bergamotId', 'createdAt', 'updatedAt'])
           && d.ownerId == uid()
           && d.public is bool
           && str(d.title, 150) && d.title.size() > 0
@@ -45,7 +45,8 @@ service cloud.firestore {
           && str(d.source, 500)
           && str(d.thumb, 80000)
           && str(d.photoId, 40)
-          && (d.copiedFrom == null || d.copiedFrom is map);
+          && (d.copiedFrom == null || d.copiedFrom is map)
+          && str(d.get('bergamotId', ''), 40);
       }
 
       // Lecture : les recettes publiques par tout le monde, les privées par leur auteur seulement.

@@ -2,7 +2,7 @@
 // Les données des recettes sont mises en cache séparément par Firestore.
 // Change VERSION à chaque mise à jour importante pour forcer le rafraîchissement.
 // Courses est publiée sur le même domaine : on ne supprime que nos propres caches (préfixe « recettes- »).
-const VERSION = "v1";
+const VERSION = "v2";
 const CACHE = `recettes-${VERSION}`;
 const SDK = "https://www.gstatic.com/firebasejs/";
 const ASSETS = [

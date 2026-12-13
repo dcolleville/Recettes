@@ -10,7 +10,7 @@ Application web installable (PWA) de carnet de recettes partagé, sur téléphon
 - Portions ajustables : les quantités se recalculent
 - Mode cuisine : une étape à la fois en grand, minuteurs détectés dans le texte (« cuire 10 min »), écran maintenu allumé
 - Planning des repas de la semaine et liste de courses, privés
-- Import d'une recette par copier-coller de son texte
+- Import de ses recettes **Bergamot** (avec photos, étiquettes, favoris), et import d'une recette par copier-coller de son texte
 - Recherche, étiquettes, favoris, tri
 - Connexion Google facultative ; fonctionne hors ligne
 
@@ -42,7 +42,7 @@ Dans le dépôt GitHub : **Settings > Pages > Build and deployment** :
 - Source : **Deploy from a branch**
 - Branch : **main**, dossier **/ (root)**
 
-L'appli est en ligne au bout d'une minute à l'adresse `https://dcolleville.github.io/recettes/`.
+L'appli est en ligne au bout d'une minute à l'adresse `https://dcolleville.github.io/Recettes/`.
 
 ## Installer l'appli sur un téléphone
 
@@ -50,6 +50,18 @@ L'appli est en ligne au bout d'une minute à l'adresse `https://dcolleville.gith
 - **Android (Chrome)** : ouvrir l'adresse, puis toucher **Installer** dans le bandeau (ou menu ⋮ > Ajouter à l'écran d'accueil)
 
 Sur iPhone, l'appli installée ne partage pas ses données avec Safari : il faut saisir son prénom (ou se connecter avec Google) depuis l'appli installée.
+
+## Importer ses recettes depuis Bergamot
+
+Chaque personne peut récupérer ses propres recettes Bergamot :
+
+1. Sur un ordinateur, va sur https://dashboard.bergamot.app et connecte-toi
+2. Ouvre chaque recette et copie son lien de partage (`https://dashboard.bergamot.app/shared/…`)
+3. Dans Recettes, touche **⇩** puis **Depuis Bergamot**, colle tous les liens (un par ligne) et touche **Récupérer**
+4. Bergamot ne fournit que des numéros d'étiquettes : l'appli montre des recettes qui portent chaque numéro, tu lui donnes un nom (« plat », « dessert »…). Tes réponses sont retenues pour les imports suivants
+5. Touche **Importer** : les recettes arrivent dans « Mes recettes », en privé, avec photo, ingrédients, étapes, temps, portions, source, notes et favoris
+
+Un lien déjà importé est ignoré : on peut recoller toute la liste après avoir ajouté de nouvelles recettes dans Bergamot.
 
 ## Bon à savoir
 

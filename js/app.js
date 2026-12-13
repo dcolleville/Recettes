@@ -79,7 +79,8 @@ const P = (uid) => S.people.get(uid) || {};
 const nameOf = (uid) => P(uid).name || "Quelqu’un";
 const colorOf = (uid) => (/^#[0-9a-f]{6}$/i.test(P(uid).color || "") ? P(uid).color : "#8a8172");
 const av = (uid, cls = "") => `<span class="av ${cls}" style="background:${colorOf(uid)}">${esc((nameOf(uid)[0] || "?").toUpperCase())}</span>`;
-const safeImg = (s) => (typeof s === "string" && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s) ? s : "");
+// Image acceptée : photo stockée dans l'appli (data URL) ou, pour un import Bergamot, photo hébergée par Bergamot.
+const safeImg = (s) => (typeof s === "string" && (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s) || /^https:\/\/[a-z0-9]+\.cloudfront\.net\/[\w.\-/?=&]+$/.test(s)) ? s : "");
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const parseYmd = (s) => { const [a, b, c] = s.split("-").map(Number); return new Date(a, b - 1, c); };
 const mins = (m) => { m = +m || 0; if (!m) return "–"; const h = Math.floor(m / 60), r = m % 60; return h ? `${h} h${r ? " " + String(r).padStart(2, "0") : ""}` : `${r} min`; };
@@ -87,7 +88,7 @@ const isSec = (l) => /^#/.test(l.trim()) || (/:\s*$/.test(l.trim()) && l.trim().
 const secText = (l) => l.trim().replace(/^#+\s*/, "").replace(/:\s*$/, "");
 function imgOf(r, cls = "") {
   const t = safeImg(r.thumb);
-  return `<div class="ph ${cls}" style="--c:${colorOf(r.ownerId)}">${esc((r.title || "?")[0].toUpperCase())}${t ? `<img alt="" loading="lazy" src="${t}">` : ""}`;
+  return `<div class="ph ${cls}" style="--c:${colorOf(r.ownerId)}">${esc((r.title || "?")[0].toUpperCase())}${t ? `<img alt="" loading="lazy" src="${esc(t)}">` : ""}`;
 }
 
 function toast(m) {
@@ -351,14 +352,14 @@ function drawList() {
   const rs = filtered();
   let body;
   if (!S.loaded && !all.length) body = `<div class="empty"><p class="mut">Chargement des recettes…</p></div>`;
-  else if (!rs.length && S.scope === "me" && !S.mine.size) body = `<div class="empty"><h2>Ton carnet est vide</h2><p class="mut">Tes recettes restent privées. Tu choisis ensuite celles que tu publies pour tout le monde.</p><div class="row" style="justify-content:center"><button class="bt" data-a="new">Nouvelle recette</button><button class="b2" data-a="import">Coller un texte</button></div></div>`;
+  else if (!rs.length && S.scope === "me" && !S.mine.size) body = `<div class="empty"><h2>Ton carnet est vide</h2><p class="mut">Tes recettes restent privées. Tu choisis ensuite celles que tu publies pour tout le monde.</p><div class="row" style="justify-content:center"><button class="bt" data-a="new">Nouvelle recette</button><button class="b2" data-a="import">Importer (Bergamot…)</button></div></div>`;
   else if (!rs.length && S.scope === "all" && !S.q && !S.tag && !S.onlyFav) body = `<div class="empty"><h2>Aucune recette publique</h2><p class="mut">Personne n’a encore publié de recette. Ajoute les tiennes dans « Mes recettes », puis publie celles que tu veux partager.</p><button class="bt" data-a="new">Nouvelle recette</button></div>`;
   else if (!rs.length) body = `<div class="empty"><p class="mut">Aucune recette ne correspond.</p><button class="b2" data-a="clear">Effacer les filtres</button></div>`;
   else body = `<div class="grid">${rs.map(card).join("")}</div>`;
   const selbar = S.sel ? `<div class="selbar"><span>${S.sel.size} sélectionnée${S.sel.size > 1 ? "s" : ""}</span><button class="bt" data-a="selpub"${S.sel.size ? "" : " disabled"}>Publier</button><button class="b2" data-a="selpriv"${S.sel.size ? "" : " disabled"}>Rendre privées</button><button class="ic" data-a="selend" aria-label="Terminer la sélection" style="color:inherit">✕</button></div>` : "";
   return `<div class="wrap">${installBanner()}
   <div class="tools"><input id="q" type="search" placeholder="Rechercher une recette, un ingrédient…" value="${esc(S.q)}" autocomplete="off">
-   <div class="row"><button class="bt" data-a="new" aria-label="Nouvelle recette">+<span class="lg"> Nouvelle</span></button><button class="b2 ic" data-a="import" title="Coller le texte d’une recette" aria-label="Coller le texte d’une recette">⇩</button></div></div>
+   <div class="row"><button class="bt" data-a="new" aria-label="Nouvelle recette">+<span class="lg"> Nouvelle</span></button><button class="b2 ic" data-a="import" title="Importer (Bergamot ou texte)" aria-label="Importer des recettes">⇩</button></div></div>
   <div class="chips">${scope}</div>
   <div class="chips">${S.scope === "me" && S.mine.size && !S.sel ? `<button class="chip t" data-a="selstart">Sélectionner pour publier</button>` : ""}
    <button class="chip t" data-a="fav" aria-pressed="${S.onlyFav}">♥ Favoris</button>
@@ -525,7 +526,7 @@ function drawPick() {
   const e = S.edit, p = $("#e-pick");
   if (!p) return;
   const img = e.full || e.thumb;
-  p.innerHTML = `<div class="ph" style="--c:${colorOf(S.uid)}">${e.busy ? "…" : ""}${img ? `<img alt="" src="${img}">` : ""}</div>
+  p.innerHTML = `<div class="ph" style="--c:${colorOf(S.uid)}">${e.busy ? "…" : ""}${img ? `<img alt="" src="${esc(img)}">` : ""}</div>
   <div class="row"><label class="b2" style="display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;font-size:16px;cursor:pointer;font-weight:600">${e.busy ? "Préparation…" : img ? "Changer la photo" : "Ajouter une photo"}<input type="file" accept="image/*" id="e-file" class="hide"></label>${img ? '<button class="ghost" data-a="noimg" type="button">Retirer</button>' : ""}</div>`;
 }
 // Réduit une photo (y compris celles de l'appareil photo de l'iPhone) en JPEG d'une taille donnée.
@@ -582,6 +583,7 @@ function saveEdit() {
     notes: g("e-notes").trim().slice(0, 5000), source: g("e-src").trim().slice(0, 500),
     thumb: e.removed ? "" : (e.thumb || ""), photoId,
     copiedFrom: old?.copiedFrom || e.copiedFrom || null,
+    ...(old?.bergamotId ? { bergamotId: old.bergamotId } : {}),
     createdAt: old?.createdAt || Date.now(), updatedAt: Date.now()
   };
   const ref = old ? doc(db, "recipes", old.id) : doc(collection(db, "recipes"));
@@ -601,7 +603,7 @@ function dropPhoto(photoId, exceptId) {
 function copyRecipe() {
   const r = S.recipes.get(S.open.id);
   if (!r) return;
-  const { id, ...rest } = r;
+  const { id, bergamotId, ...rest } = r;
   const data = { ...rest, ownerId: S.uid, public: false, copiedFrom: { ownerId: r.ownerId, recipeId: r.id, title: r.title || "" }, createdAt: Date.now(), updatedAt: Date.now() };
   const ref = doc(collection(db, "recipes"));
   W(setDoc(ref, data));
@@ -714,9 +716,150 @@ function toMin(s) {
   return (h ? +h[1] * 60 : 0) + (m ? +m[1] : 0) || "";
 }
 function importDlg() {
-  dialog(`<h2>Coller une recette</h2><p class="mut" style="margin:0">Colle le texte d’une recette (page web, message, livre). L’appli repère le titre, les ingrédients et les étapes, puis tu vérifies avant d’enregistrer.</p>
+  dialog(`<h2>Importer</h2><button class="b" data-a="berg">Depuis Bergamot (liens de partage)</button>
+  <h2 style="font-size:20px;margin-top:8px">Ou coller une recette</h2><p class="mut" style="margin:0">Colle le texte d’une recette (page web, message, livre). L’appli repère le titre, les ingrédients et les étapes, puis tu vérifies avant d’enregistrer.</p>
   <textarea id="it" rows="9" placeholder="Colle ici le texte de la recette…"></textarea>
   <div class="row"><button class="bt" data-a="doimport">Continuer</button><button class="b2" data-a="close-dlg">Annuler</button></div>`);
+}
+
+// ---------- Import depuis Bergamot ----------
+// Chaque recette est récupérée à partir de son lien de partage (dashboard.bergamot.app/shared/XXXX),
+// via l'API publique de Bergamot, qui autorise les appels depuis d'autres sites.
+// Les étiquettes (« catégories ») n'y figurent que sous forme de numéros : la personne leur donne un nom
+// une fois, et l'appli retient sa réponse (users/{uid}/meta/bergamot).
+const BERG_API = "https://api.bergamot.app/recipes/shared?r=";
+const B = { items: [], cats: {}, busy: false };
+function bergIds(text) {
+  const ids = new Set();
+  for (const m of text.matchAll(/shared\/([A-Za-z0-9_-]{6,40})/g)) ids.add(m[1]);
+  for (const w of text.split(/[\s,;]+/)) if (/^[A-Za-z0-9]{10,24}$/.test(w)) ids.add(w);
+  return [...ids];
+}
+function bergDlg() {
+  dialog(`<h2>Importer depuis Bergamot</h2>
+  <p class="mut" style="margin:0">Sur le site de Bergamot (dashboard.bergamot.app), ouvre chaque recette et copie son lien de partage. Colle ici tous les liens, un par ligne : tes recettes arrivent dans « Mes recettes », en privé, avec leurs photos.</p>
+  <textarea id="bl" rows="8" placeholder="https://dashboard.bergamot.app/shared/…&#10;https://dashboard.bergamot.app/shared/…" autocapitalize="none" spellcheck="false"></textarea>
+  <p id="bmsg" class="mut" style="margin:0" role="status"></p>
+  <div class="row"><button class="bt" data-a="bergfetch" id="bgo">Récupérer</button><button class="b2" data-a="close-dlg">Annuler</button></div>`);
+}
+const bmsg = (t) => { const m = $("#bmsg"); if (m) m.textContent = t; };
+async function bergFetch() {
+  if (B.busy) return;
+  const ids = bergIds($("#bl").value);
+  if (!ids.length) { toast("Colle au moins un lien de partage Bergamot."); return; }
+  B.busy = true;
+  $("#bgo").disabled = true;
+  const got = [], bad = [];
+  let done = 0;
+  const one = async (id) => {
+    try {
+      const r = await fetch(BERG_API + encodeURIComponent(id), { headers: { Accept: "application/json" } });
+      if (!r.ok) throw new Error(r.status);
+      const d = await r.json();
+      if (!d || !d.title) throw new Error("vide");
+      got.push(d);
+    } catch { bad.push(id); }
+    bmsg(`Récupération : ${++done} sur ${ids.length}…`);
+  };
+  for (let i = 0; i < ids.length; i += 4) await Promise.all(ids.slice(i, i + 4).map(one));
+  B.busy = false;
+  const known = new Set([...S.mine.values()].map((r) => r.bergamotId).filter(Boolean));
+  B.items = got.filter((d) => !known.has(String(d.id)));
+  const skipped = got.length - B.items.length;
+  if (!B.items.length) {
+    $("#bgo").disabled = false;
+    bmsg(`${bad.length ? bad.length + " lien(s) illisible(s). " : ""}${skipped ? skipped + " recette(s) déjà importée(s). " : ""}Rien de nouveau à importer.`);
+    return;
+  }
+  B.note = `${bad.length ? bad.length + " lien(s) n’ont pas pu être lus. " : ""}${skipped ? skipped + " recette(s) déjà importée(s), ignorée(s). " : ""}`;
+  try {
+    const s = await getDoc(doc(db, "users", S.uid, "meta", "bergamot"));
+    B.cats = s.exists() ? { ...(s.data().tags || {}) } : {};
+  } catch { B.cats = {}; }
+  bergTagsDlg();
+}
+function bergTagsDlg() {
+  const ex = new Map();
+  for (const d of B.items) for (const c of d.categories || []) {
+    if (!ex.has(c)) ex.set(c, []);
+    ex.get(c).push(d.title);
+  }
+  const rows = [...ex].map(([c, t]) => `<label style="display:grid;gap:4px;font-weight:600">${esc(t.slice(0, 3).join(" · "))}${t.length > 3 ? ` <small>et ${t.length - 3} autre(s)</small>` : ""}
+    <input data-cat="${esc(c)}" value="${esc(B.cats[c] || "")}" placeholder="Nom de l’étiquette (vide : ignorer)" maxlength="40"></label>`).join("");
+  dialog(`<h2>${B.items.length} recette${B.items.length > 1 ? "s" : ""} à importer</h2>
+  ${B.note ? `<p class="mut" style="margin:0">${esc(B.note)}</p>` : ""}
+  ${rows ? `<p class="mut" style="margin:0">Bergamot ne donne pas le nom des étiquettes, seulement des numéros. Pour chacune, voici des recettes qui la portent : donne-lui un nom (par exemple « plat », « dessert »). L’appli retiendra tes réponses pour les prochains imports.</p>${rows}` : ""}
+  <p id="bmsg" class="mut" style="margin:0" role="status"></p>
+  <div class="row"><button class="bt" data-a="bergsave" id="bgo">Importer</button><button class="b2" data-a="close-dlg">Annuler</button></div>`);
+}
+function bergLines(groups, sep) {
+  const out = [];
+  for (const g of groups || []) {
+    const title = g.title || g.name || g.label;
+    if (title) out.push((sep ? "# " : "# ") + String(title));
+    for (const l of g.data || []) if (l != null && String(l).trim()) out.push(String(l).trim());
+  }
+  return out.slice(0, 200).map((x) => x.slice(0, 500));
+}
+async function bergPhoto(d) {
+  const p = (d.photos || []).filter((x) => !x.deletedAt).sort((a, b) => (a.order || 0) - (b.order || 0))[0];
+  if (!p || !/^https:\/\//.test(p.photoUrl || "")) return {};
+  try {
+    const r = await fetch(p.photoUrl, { mode: "cors" });
+    if (!r.ok) throw new Error(r.status);
+    const blob = await r.blob();
+    return { full: await toJpeg(blob, 1400, 0.8, 600000), thumb: await toJpeg(blob, 480, 0.7, 60000) };
+  } catch {
+    // Photo non téléchargeable : on garde un lien vers celle hébergée par Bergamot.
+    return { thumb: safeImg(p.photoThumbUrl) || safeImg(p.photoUrl) };
+  }
+}
+async function bergSave() {
+  if (B.busy) return;
+  B.busy = true;
+  $("#bgo").disabled = true;
+  for (const i of document.querySelectorAll("[data-cat]")) {
+    const v = i.value.trim().toLowerCase();
+    if (v) B.cats[i.dataset.cat] = v; else delete B.cats[i.dataset.cat];
+  }
+  W(setDoc(doc(db, "users", S.uid, "meta", "bergamot"), { tags: B.cats }));
+  const favs = new Set(S.favs);
+  let n = 0;
+  for (const d of B.items) {
+    bmsg(`Import : ${n + 1} sur ${B.items.length}…`);
+    const ph = await bergPhoto(d);
+    let photoId = "";
+    if (ph.full) {
+      const pref = doc(collection(db, "photos"));
+      W(setDoc(pref, { ownerId: S.uid, data: ph.full, createdAt: Date.now() }));
+      photoCache.set(pref.id, ph.full);
+      photoId = pref.id;
+    }
+    const t = d.time || {};
+    const ms = Date.parse(d.createdAt);
+    const ref = doc(collection(db, "recipes"));
+    const N = (v) => Math.min(10000, Math.max(0, Math.round(+v || 0)));
+    const data = {
+      ownerId: S.uid, public: false, title: String(d.title).slice(0, 150),
+      servings: N(d.servings), prep: N(t.prepTime), cook: N(t.cookTime),
+      tags: [...new Set((d.categories || []).map((c) => B.cats[c]).filter(Boolean))].slice(0, 20),
+      ingredients: bergLines(d.ingredients), steps: bergLines(d.instructions),
+      notes: String(d.userNote || "").slice(0, 5000),
+      source: /^https?:\/\//.test(d.sourceUrl || "") ? String(d.sourceUrl).slice(0, 500) : "",
+      thumb: ph.thumb || "", photoId, copiedFrom: null, bergamotId: String(d.id).slice(0, 40),
+      createdAt: Number.isFinite(ms) ? ms : Date.now(), updatedAt: Date.now()
+    };
+    W(setDoc(ref, data));
+    S.mine.set(ref.id, { ...data, id: ref.id });
+    if (d.userFavorite) favs.add(ref.id);
+    n++;
+  }
+  mergeRecipes();
+  if (favs.size !== S.favs.length) { S.favs = [...favs]; W(setDoc(doc(db, "users", S.uid, "meta", "favs"), { ids: S.favs })); }
+  B.busy = false; B.items = [];
+  closeDlg();
+  S.scope = "me"; S.sel = null; savePrefs(); render();
+  toast(`${n} recette${n > 1 ? "s" : ""} importée${n > 1 ? "s" : ""} (privée${n > 1 ? "s" : ""})`);
 }
 
 // ---------- Boîtes de dialogue ----------
@@ -846,6 +989,9 @@ document.addEventListener("click", async (e) => {
     case "google": googleSignIn(); break;
     case "signout": confirmDlg("Se déconnecter ?", "Se déconnecter", async () => { await signOut(auth); }); break;
     case "import": importDlg(); break;
+    case "berg": bergDlg(); break;
+    case "bergfetch": bergFetch(); break;
+    case "bergsave": bergSave(); break;
     case "doimport": {
       const t = $("#it").value.trim();
       if (!t) { toast("Colle d’abord le texte d’une recette."); return; }
