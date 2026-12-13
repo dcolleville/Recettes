@@ -1,0 +1,80 @@
+rules_version = '2';
+
+// Règles de sécurité Firestore de l'application « Recettes ».
+// À copier dans la console Firebase : Firestore Database > Règles > Publier.
+//
+// Modèle de données :
+//   profiles/{uid}              name, color, updatedAt                 (lisible par tous, modifiable par soi)
+//   recipes/{id}                ownerId, public, title, … (voir js/app.js)
+//                               privée : seul l'auteur la voit ; publique : tout le monde la voit
+//   photos/{id}                 ownerId, data, createdAt               (photo en taille réelle)
+//   users/{uid}/...             planning, courses, favoris             (privé)
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+
+    function str(v, max) { return v is string && v.size() <= max; }
+    function num(v) { return v is int || v is float; }
+    function strList(v, maxItems) { return v is list && v.size() <= maxItems; }
+
+    match /profiles/{userId} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && userId == uid()
+        && request.resource.data.keys().hasOnly(['name', 'color', 'updatedAt'])
+        && str(request.resource.data.name, 40) && request.resource.data.name.size() > 0
+        && str(request.resource.data.color, 7);
+      allow delete: if signedIn() && userId == uid();
+    }
+
+    match /recipes/{recipeId} {
+      function validRecipe(d) {
+        return d.keys().hasOnly(['ownerId', 'public', 'title', 'servings', 'prep', 'cook', 'tags',
+                                 'ingredients', 'steps', 'notes', 'source', 'thumb', 'photoId',
+                                 'copiedFrom', 'createdAt', 'updatedAt'])
+          && d.ownerId == uid()
+          && d.public is bool
+          && str(d.title, 150) && d.title.size() > 0
+          && num(d.servings) && num(d.prep) && num(d.cook)
+          && strList(d.tags, 20)
+          && strList(d.ingredients, 200)
+          && strList(d.steps, 200)
+          && str(d.notes, 5000)
+          && str(d.source, 500)
+          && str(d.thumb, 80000)
+          && str(d.photoId, 40)
+          && (d.copiedFrom == null || d.copiedFrom is map);
+      }
+
+      // Lecture : les recettes publiques par tout le monde, les privées par leur auteur seulement.
+      // (Les requêtes de l'appli filtrent sur public == true ou ownerId == moi.)
+      allow read: if signedIn() && (resource.data.public == true || resource.data.ownerId == uid());
+
+      allow create: if signedIn() && validRecipe(request.resource.data);
+
+      // Seul l'auteur modifie sa recette, et il ne peut pas en changer l'auteur.
+      allow update: if signedIn() && resource.data.ownerId == uid() && validRecipe(request.resource.data);
+
+      allow delete: if signedIn() && resource.data.ownerId == uid();
+    }
+
+    match /photos/{photoId} {
+      // Identifiants aléatoires de 20 caractères : on lit une photo précise, jamais la liste.
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['ownerId', 'data', 'createdAt'])
+        && request.resource.data.ownerId == uid()
+        && str(request.resource.data.data, 900000);
+      allow update: if false;
+      allow delete: if signedIn() && resource.data.ownerId == uid();
+    }
+
+    // Données privées de chaque personne : planning, liste de courses, favoris.
+    match /users/{userId}/{document=**} {
+      allow read, write: if signedIn() && userId == uid();
+    }
+  }
+}
